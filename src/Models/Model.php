@@ -4,9 +4,19 @@ namespace App\Models;
 
 use App\Helpers\DB;
 use Carbon\Carbon;
+use App\Helpers\AppContext;
 
 class Model extends DB
 {
+
+    private int $accessor_id = 1;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+       $this->accessor_id = AppContext::get('accessor_id', 1);
+    }
 
     protected string $table;
 
@@ -94,7 +104,7 @@ class Model extends DB
 
     public function insert(array $data)
     {
-        $data['created_by'] = requestor_id();
+        $data['created_by'] = $this->accessor_id;
         $this->db->insert($this->table, $data);
 
         return (int) $this->db->id();
@@ -103,7 +113,7 @@ class Model extends DB
 
     public function update(array $data, array $where)
     {
-        $data['updated_by'] = requestor_id();
+        $data['updated_by'] = $this->accessor_id;
         $updated = $this->db->update($this->table, $data, $where);
         return $updated->rowCount();
     }
@@ -115,7 +125,7 @@ class Model extends DB
 
     public function delete(array $where)
     {
-        $delete = ['deleted_at' => Carbon::now()->toDateTimeString(), 'deleted_by' => requestor_id()];
+        $delete = ['deleted_at' => Carbon::now()->toDateTimeString(), 'deleted_by' => $this->accessor_id];
         return $this->update($delete, $where);
     }
 

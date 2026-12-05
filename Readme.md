@@ -212,6 +212,77 @@ Refer to the route and controller examples in `SampleCodes/` for additional patt
 
 ---
 
+## 🌐 Application Context (AppContext)
+
+NAMO PHP provides an `AppContext` helper to store and retrieve shared values throughout the current PHP request.
+
+It is useful for passing request-specific information, such as the authenticated user ID (`accessor_id`), from middleware to controllers, models, and other helpers without passing it through multiple constructors.
+
+### Setting a value
+
+Set the value in middleware after identifying the authenticated user:
+
+```php
+use App\Helpers\AppContext;
+
+AppContext::set('accessor_id', (int) $user['id']);
+```
+
+You can also initialize a default value in `public/index.php`:
+
+```php
+AppContext::set('accessor_id', 1);
+```
+
+### Retrieving a value
+
+Retrieve the stored value from anywhere in the application:
+
+```php
+$accessorId = AppContext::get('accessor_id', 1);
+```
+
+The second argument is the default value returned when the key has not been set.
+
+### Using it in Models
+
+For example, a model can automatically identify who performed a deletion:
+
+```php
+use App\Helpers\AppContext;
+
+class Model extends DB
+{
+    private int $accessor_id;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $this->accessor_id = (int) AppContext::get('accessor_id', 1);
+    }
+
+    public function delete(array $where): mixed
+    {
+        return $this->update([
+            'deleted_at' => Carbon::now()->toDateTimeString(),
+            'deleted_by' => $this->accessor_id,
+        ], $where);
+    }
+}
+```
+
+### Available methods
+
+| Method | Description |
+|---|---|
+| `AppContext::set($key, $value)` | Store a value |
+| `AppContext::get($key, $default)` | Retrieve a value with an optional default |
+
+**Note:** AppContext uses static storage and is intended for request-scoped data in traditional PHP request lifecycles. Set shared values early in the request, before creating components that depend on them. For long-running application servers, reset the context between requests.
+
+
+
 ## 🧰 Request Validation
 
 NAMO PHP integrates [Rakit Validation](https://github.com/rakit/validation) through its validator helper.
