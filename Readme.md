@@ -395,23 +395,123 @@ Replace the table name, data, and conditions with the appropriate values for you
 For model-related conventions, refer to `src/Models/Models.md`.
 
 ---
-
 ## 🗃️ Database Migrations and Seeders
 
-NAMO PHP includes database migration and seeder managers under:
+NAMO PHP includes database migration and seeder managers to simplify database schema management and initial data population.
+
+Located under:
 
 ```text
 src/Database/
 ├── MigrationManager.php
-└── SeederManager.php
+├── SeederManager.php
+├── Tables/
+│   ├── users.php
+│   └── ...
+└── Seeders/
+    ├── roles.php
+    └── ...
+```
+---
+### Database Migrations
+
+Migrations are defined as PHP files inside `src/Database/Tables/`.
+
+Each migration specifies a table name, version, columns, and optional indexes or schema alterations.
+
+**Example migration:**
+
+```php
+<?php
+
+return [
+    'version' => 1,
+    'table' => 'roles',
+
+    'columns' => [
+        'slug' => ['VARCHAR(50)', 'NOT NULL', 'UNIQUE'],
+        'name' => ['VARCHAR(100)', 'NOT NULL'],
+        'description' => ['VARCHAR(255)', 'NULL'],
+        'status' => ['TINYINT', 'NOT NULL', 'DEFAULT 1'],
+    ],
+];
 ```
 
-Use these components to organize database schema changes and initial or sample data.
+#### Default Columns
 
-Refer to the corresponding implementation and examples in `SampleCodes/` when integrating them into your project.
+NAMO PHP automatically adds the following columns when creating a new table:
+
+| Column | Definition | Purpose |
+|---|---|---|
+| `id` | INT, AUTO_INCREMENT, PRIMARY KEY | Primary key |
+| `created_by` | INT, NULL | User who created the record |
+| `updated_by` | INT, NULL | User who last updated the record |
+| `deleted_by` | INT, NULL | User who deleted the record |
+| `created_at` | TIMESTAMP | Record creation time |
+| `updated_at` | TIMESTAMP | Last modification time |
+| `deleted_at` | TIMESTAMP, NULL | Soft-delete timestamp |
+
+The `id` column is automatically placed first, followed by your defined columns. Audit columns are appended at the end.
+
+You do not need to specify these columns in every migration.
+
+**Important:** Soft deletes are enabled by default. Tables created through the migration manager include `deleted_at` and `deleted_by`, allowing models to implement soft deletion.
+
+You can explicitly define any default column in your migration to override its default definition.
+
+#### Altering Existing Tables
+
+Use the `alter` configuration to update, create, or delete columns in an existing table.
+
+```php
+return [
+    'version' => 2,
+    'table' => 'roles',
+
+    'alter' => [
+        'create' => [
+            'color' => ['VARCHAR(20)', 'NULL'],
+        ],
+
+        'update' => [
+            'name' => ['VARCHAR(150)', 'NOT NULL'],
+        ],
+
+        'delete' => [
+            'description',
+        ],
+    ],
+];
+```
+
+Default columns are automatically added only when creating new tables. Existing tables must be updated explicitly through `alter.create`.
+
+#### Running Migrations
+
+The migration manager maintains migration history and executes pending migrations based on their versions.
+
+Use the configured migration route to run migrations.
+
+A force reset is also supported through the `force` parameter. **Use this carefully:** the current reset implementation drops all database tables before rebuilding migration history.
+
+### Database Seeders
+
+Seeders are used to populate tables with initial, default, or sample data.
+
+Keep seeder implementations inside:
+
+```text
+src/Database/Seeders/
+```
+
+Use the `SeederManager.php` to execute your seeders according to its implementation.
+
+Refer to the migration and seeder examples in `SampleCodes/` for additional usage patterns.
+
+**Recommendation:** Use migrations for database structure changes and seeders for inserting initial or sample records. Keep schema changes versioned and avoid using force reset on production databases.
+
 
 ---
-
 ## 🎨 Frontend Asset Management
 
 NAMO PHP uses [esbuild](https://esbuild.github.io/) to bundle application JavaScript, SCSS, and third-party frontend libraries.

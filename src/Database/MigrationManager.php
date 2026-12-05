@@ -159,15 +159,15 @@ class MigrationManager extends DB
     }
 
     /**
-     * Reset migration history.
+     * Reset migration history and tables.
      */
     protected function resetMigrations(): void
     {
-       $tables = $this->db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        $tables = $this->db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 
-    foreach ($tables as $table) {
-        $this->db->drop($table);
-    }
+        foreach ($tables as $table) {
+            $this->db->drop($table);
+        }
     }
 
     /**
@@ -218,10 +218,12 @@ class MigrationManager extends DB
     }
 
     /**
-     * Create a new table.
+     * Create a new table with default columns.
      */
     protected function createTable(string $table, array $columns, array $indexes = []): void
     {
+        $columns = $this->normalizeColumns($columns);
+
         $definition = [];
 
         foreach ($columns as $column => $properties) {
@@ -233,6 +235,57 @@ class MigrationManager extends DB
         }
 
         $this->db->create($table, $definition);
+    }
+
+    /**
+     * Add default ID and audit columns when not explicitly defined.
+     *
+     * ID is placed first, user-defined columns follow,
+     * and audit columns are placed at the end.
+     */
+    protected function normalizeColumns(array $columns): array
+    {
+        // Default primary key.
+        $id = $columns['id'] ?? [
+            'INT',
+            'NOT NULL',
+            'AUTO_INCREMENT',
+            'PRIMARY KEY',
+        ];
+
+        unset($columns['id']);
+
+        // Default audit columns.
+        $defaults = [
+            'created_by' => ['INT', 'NULL'],
+            'updated_by' => ['INT', 'NULL'],
+            'deleted_by' => ['INT', 'NULL'],
+            'created_at' => ['TIMESTAMP', 'DEFAULT CURRENT_TIMESTAMP'],
+            'updated_at' => [
+                'TIMESTAMP',
+                'DEFAULT CURRENT_TIMESTAMP',
+                'ON UPDATE CURRENT_TIMESTAMP',
+            ],
+            'deleted_at' => ['TIMESTAMP', 'NULL'],
+        ];
+
+        // Preserve explicitly defined audit columns.
+        $audit = [];
+
+        foreach ($defaults as $column => $definition) {
+            if (array_key_exists($column, $columns)) {
+                $audit[$column] = $columns[$column];
+                unset($columns[$column]);
+            } else {
+                $audit[$column] = $definition;
+            }
+        }
+
+        return [
+            'id' => $id,
+            ...$columns,
+            ...$audit,
+        ];
     }
 
     /**
