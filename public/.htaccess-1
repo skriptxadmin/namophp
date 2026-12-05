@@ -1,0 +1,26 @@
+
+# Use this .htaccess configuration when hosting a React or other SPA frontend.
+# All API requests should use the /api prefix and be handled by PHP.
+# Frontend routes and assets are served from the dist/ directory.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # API requests go to PHP
+    RewriteRule ^api(/|$) index.php [END,QSA]
+
+    # Root URL
+    RewriteRule ^$ dist/index.html [END]
+
+    # Serve files already present in public/
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [END]
+
+    # Serve files from dist/ (JS, CSS, images, etc.)
+    RewriteCond %{DOCUMENT_ROOT}/dist/$1 -f
+    RewriteRule ^(.+)$ dist/$1 [END]
+
+    # React Router fallback
+    RewriteRule ^ dist/index.html [END]
+</IfModule>

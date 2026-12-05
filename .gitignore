@@ -2,7 +2,7 @@
 vendor
 logger
 smarty
-json_cache
+cached
 
 /public/uploads/*
 !/public/uploads/.gitkeep

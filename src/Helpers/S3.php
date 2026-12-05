@@ -3,189 +3,233 @@
 namespace App\Helpers;
 
 use Aws\S3\S3Client;
+use Throwable;
 
 class S3
 {
+    private S3Client $s3Client;
 
-    private $s3Client;
-
-    private $bucketName;
+    private string $bucketName;
 
     public function __construct()
     {
+        $this->bucketName = $_ENV['S3_BUCKET'] ?? '';
 
-        $this->bucketName = $_ENV['S3_BUCKET'];
+        if ($this->bucketName === '') {
+            throw new \RuntimeException('S3_BUCKET is not configured.');
+        }
 
         $this->s3Client = new S3Client([
             'region' => $_ENV['S3_REGION'],
             'credentials' => [
-                'key' => $_ENV['S3_KEY'],
+                'key'    => $_ENV['S3_KEY'],
                 'secret' => $_ENV['S3_SECRET'],
             ],
         ]);
     }
 
-    public function put($args)
+    /**
+     * Upload an object to S3.
+     *
+     * Required:
+     * - Key
+     * - Body
+     *
+     * Optional:
+     * - ContentType
+     * - ACL
+     * - Metadata
+     */
+    public function put(array $args): bool
     {
-
         try {
-
             $args['Bucket'] = $this->bucketName;
 
             $this->s3Client->putObject($args);
 
             return true;
-        } catch (\Exception $exception) {
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function doesObjectExist($key){
-
-        try{
-
-            $result = $this->s3Client->doesObjectExist($this->bucketName, $key);
-
-            return $result;
-
-        }catch (\Exception $exception) {
-            return false;
-        }
-    }
-
-    public function get($args)
+    /**
+     * Check whether an object exists.
+     */
+    public function doesObjectExist(string $key): bool
     {
-
         try {
+            return $this->s3Client->doesObjectExist(
+                $this->bucketName,
+                $key
+            );
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
 
+    /**
+     * Retrieve an object from S3.
+     *
+     * Returns object contents as a string.
+     */
+    public function get(array $args): string|false
+    {
+        try {
             $args['Bucket'] = $this->bucketName;
 
             $result = $this->s3Client->getObject($args);
 
-            // Cast as a string
-            $bodyAsString = (string) $result['Body'];
-
-            // or call __toString directly
-            $bodyAsString = $result['Body']->__toString();
-
-            return $bodyAsString;
-
-        } catch (\Exception $exception) {
-
+            return (string) $result['Body'];
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function delete($args)
+    /**
+     * Delete an individual object.
+     */
+    public function delete(array $args): bool
     {
-
         try {
-
             $args['Bucket'] = $this->bucketName;
 
             $this->s3Client->deleteObject($args);
 
             return true;
-
-        } catch (\Exception $exception) {
-
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function deleteDir($args)
+    /**
+     * Delete all objects under a directory/prefix.
+     *
+     * Expected:
+     * [
+     *     'Key' => 'uploads/images/'
+     * ]
+     */
+    public function deleteDir(array $args): bool
     {
-
         try {
+            if (empty($args['Key'])) {
+                return false;
+            }
 
-            $args['Bucket'] = $this->bucketName;
-
-            $this->s3Client->deleteMatchingObjects($args['Bucket'], $args['Key']);
+            $this->s3Client->deleteMatchingObjects(
+                $this->bucketName,
+                $args['Key']
+            );
 
             return true;
-
-        } catch (\Exception $exception) {
-
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function getUrl($key)
+    /**
+     * Get the public/object URL.
+     */
+    public function getUrl(string $key): string|false
     {
-
         try {
-
-            return $this->s3Client->getObjectUrl($this->bucketName, $key);
-
-        } catch (\Exception $exception) {
-
+            return $this->s3Client->getObjectUrl(
+                $this->bucketName,
+                $key
+            );
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function getPresignedUrl($key, $minutes=5)
+    /**
+     * Generate a temporary download URL.
+     *
+     * $minutes represents URL validity in minutes.
+     */
+    public function getPresignedUrl(string $key, int $minutes = 5): string|false
     {
-
         try {
+            if ($minutes < 1) {
+                return false;
+            }
 
-            $cmd = $this->s3Client->getCommand('GetObject', [
+            $command = $this->s3Client->getCommand('GetObject', [
                 'Bucket' => $this->bucketName,
-                'Key' => $key,
+                'Key'    => $key,
             ]);
 
-            $request = $this->s3Client->createPresignedRequest($cmd, '+'.$minutes.' minutes');
-            $presignedUrl = (string) $request->getUri();
-            return $presignedUrl;
+            $request = $this->s3Client->createPresignedRequest(
+                $command,
+                "+{$minutes} minutes"
+            );
 
-        } catch (\Exception $exception) {
-
-            // file_put_contents(__DIR__.'/./ex.txt', $exception);
-
+            return (string) $request->getUri();
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    public function list()
+    /**
+     * List objects in the bucket.
+     *
+     * Returns:
+     * [
+     *     [
+     *         'Key'  => 'uploads/image.jpg',
+     *         'Size' => '120 KB',
+     *         'Date' => '05-12-2026',
+     *         'Url'  => 'https://...'
+     *     ]
+     * ]
+     */
+    public function list(): array|false
     {
-
         try {
-
-            $cmd = $this->s3Client->listObjectsV2([
+            $result = $this->s3Client->listObjectsV2([
                 'Bucket' => $this->bucketName,
             ]);
 
-            $objs = [];
+            $objects = [];
 
-            foreach ($cmd['Contents'] as $item) {
+            foreach ($result['Contents'] ?? [] as $item) {
+                $lastModified = $item['LastModified'] ?? null;
 
-                $key = $item['Key'];
-                $LastModified = !empty($item['LastModified']) ? $item['LastModified'] : null;
-                $dateFormat = !empty($LastModified) ? $LastModified->format(\DateTime::ISO8601) : null;
-                $date = null;
-                if (!empty($dateFormat)) {
-                    $date = date('d-m-Y',strtotime(explode("T", $dateFormat)[0]));
-                }
-
-                $objs[] = [
-                    'Key' => $key,
-                    'Size' => $this->convertToReadableSize($item['Size']),
-                    'Date' => $date,
-                    'Url' => $this->getUrl($key)
+                $objects[] = [
+                    'Key'  => $item['Key'],
+                    'Size' => $this->convertToReadableSize(
+                        (int) ($item['Size'] ?? 0)
+                    ),
+                    'Date' => $lastModified
+                        ? $lastModified->format('d-m-Y')
+                        : null,
+                    'Url'  => $this->getUrl($item['Key']),
                 ];
             }
 
-            return $objs;
-
-        } catch (\Exception $exception) {
-
+            return $objects;
+        } catch (Throwable $e) {
             return false;
         }
     }
 
-    function convertToReadableSize($size){
-        $base = log($size) / log(1024);
-        $suffix = array("", "KB", "MB", "GB", "TB");
-        $f_base = floor($base);
-        return round(pow(1024, $base - floor($base)), 1) . $suffix[$f_base];
-      }
+    /**
+     * Convert bytes into a human-readable size.
+     */
+    public function convertToReadableSize(int $size): string
+    {
+        if ($size <= 0) {
+            return '0 B';
+        }
+
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+
+        $base = (int) floor(log($size, 1024));
+        $base = min($base, count($units) - 1);
+
+        $value = $size / (1024 ** $base);
+
+        return round($value, 1) . ' ' . $units[$base];
+    }
 }

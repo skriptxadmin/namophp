@@ -1,37 +1,51 @@
 <?php
+
 namespace App\Helpers;
 
 class Random
 {
-
-    public function random($characters, $length = 6)
+    /**
+     * Generate a random string from the supplied characters.
+     */
+    public function random(string $characters, int $length = 6): string
     {
+        if ($length < 1 || $characters === '') {
+            return '';
+        }
 
         $charactersLength = strlen($characters);
-        $randomString     = '';
+        $randomString = '';
 
         for ($i = 0; $i < $length; $i++) {
-            $randomString .= $characters[random_int(0, $charactersLength - 1)];
+            $randomString .= $characters[
+                random_int(0, $charactersLength - 1)
+            ];
         }
 
         return $randomString;
     }
 
-    public function string($length = 6)
+    /**
+     * Generate a random alphanumeric string.
+     */
+    public function string(int $length = 6): string
     {
-
         $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
         return $this->random($characters, $length);
     }
 
-    public function otp($length = 6)
+    /**
+     * Generate a numeric OTP.
+     *
+     * The first digit cannot be zero.
+     */
+    public function otp(int $length = 6): string
     {
         if ($length < 1) {
             return '';
         }
 
-        // First character cannot be 0
         $firstChars = '123456789';
         $otherChars = '0123456789';
 
@@ -42,35 +56,47 @@ class Random
         }
 
         return $otp;
-
     }
 
-     public function slug($title, $suffix_length)
+    /**
+     * Generate a URL-friendly slug with a random suffix.
+     */
+    public function slug(string $title, int $suffix_length = 6): string
     {
-        // Convert to lowercase
         $slug = strtolower($title);
 
-        // Replace any non letter or digit with hyphen
         $slug = preg_replace('/[^a-z0-9]+/i', '-', $slug);
-
-        // Trim hyphens from start and end
-        $slug = trim($slug, '-');
-
-        // Collapse multiple hyphens into one
-        $slug = preg_replace('/-+/', '-', $slug);
+        $slug = trim($slug ?? '', '-');
+        $slug = preg_replace('/-+/', '-', $slug) ?? '';
 
         $suffix = strtolower($this->string($suffix_length));
 
-        return $slug . '-' . $suffix;
+        return $suffix !== ''
+            ? $slug . '-' . $suffix
+            : $slug;
     }
 
-    function camelToSnake($input)
+    /**
+     * Convert camelCase to snake_case.
+     */
+    public function camelToSnake(string $input): string
     {
-        return strtolower(preg_replace('/([a-z])([A-Z])/', '$1_$2', $input));
+        return strtolower(
+            preg_replace('/([a-z])([A-Z])/', '$1_$2', $input) ?? $input
+        );
     }
 
-    function snakeToCamel($string)
+    /**
+     * Convert snake_case to camelCase.
+     */
+    public function snakeToCamel(string $string): string
     {
-        return lcfirst(str_replace(' ', '', ucwords(str_replace('_', ' ', $string))));
+        return lcfirst(
+            str_replace(
+                ' ',
+                '',
+                ucwords(str_replace('_', ' ', $string))
+            )
+        );
     }
 }

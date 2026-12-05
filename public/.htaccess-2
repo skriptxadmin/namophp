@@ -1,0 +1,15 @@
+# Use this configuration for React or other SPA applications.
+# Existing files (images, CSS, JS, etc.) are served directly.
+# All other routes are handled by index.php.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Serve existing files and directories
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [END]
+
+    # Send all remaining routes to PHP
+    RewriteRule ^ index.php [END,QSA]
+</IfModule>

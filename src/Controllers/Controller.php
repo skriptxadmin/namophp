@@ -1,28 +1,29 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Helpers\CSRF;
-use function _\get;
-use Slim\Routing\RouteContext;
-use Smarty\Smarty;
 use App\Helpers\DB;
+use Slim\Routing\RouteContext;
+use Slim\Psr7\Response;
+use Smarty\Smarty;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use function _\get;
 
 class Controller extends DB
 {
+    protected string $cache_path = ROOT_DIR . '/cached';
 
+    protected int|string $cache_time;
 
-    public $cache_path = ABSPATH . '/./cached';
-
-    public $cache_time;
-
-    public $smarty;
+    protected ?Smarty $smarty = null;
 
     public function __construct()
     {
         parent::__construct();
-        
-        $this->cache_time = $_ENV['CACHE_TIME'];
 
+        $this->cache_time = $_ENV['CACHE_TIME'];
     }
 
     public function cache_key(string $prefix, array $params = []): string
@@ -32,39 +33,50 @@ class Controller extends DB
         return $prefix . '-' . md5(json_encode($params));
     }
 
-/**
- * Cache any file.
- *
- * For .json files, $data is encoded as JSON.
- * For other files, $data is written as-is.
- */
-    public function set_cached_file($file, $data)
+    /**
+     * Cache any file.
+     *
+     * For .json files, $data is encoded as JSON.
+     * For other files, $data is written as-is.
+     */
+    public function set_cached_file(string $file, mixed $data): bool
     {
-        $ENV = get($_ENV, 'APP_ENV', 'production');
+        $env = get($_ENV, 'APP_ENV', 'production');
 
-        if ($ENV !== 'production') {
-            return;
+        if ($env !== 'production') {
+            // return false;
         }
 
         $cacheDir = $this->cache_path;
 
-        if (! is_dir($cacheDir) && ! mkdir($cacheDir, 0755, true) && ! is_dir($cacheDir)) {
+        if (
+            !is_dir($cacheDir) &&
+            !mkdir($cacheDir, 0755, true) &&
+            !is_dir($cacheDir)
+        ) {
             return false;
         }
 
-        $file      = ltrim(trim($file), '/\\');
+        $file = ltrim(trim($file), '/\\');
         $cacheFile = $cacheDir . DIRECTORY_SEPARATOR . $file;
 
         // Create nested directories if required.
         $directory = dirname($cacheFile);
 
-        if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+        if (
+            !is_dir($directory) &&
+            !mkdir($directory, 0755, true) &&
+            !is_dir($directory)
+        ) {
             return false;
         }
 
         // Encode only JSON files.
         if (strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'json') {
-            $data = json_encode($data);
+            $data = json_encode(
+                $data,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
 
             if ($data === false) {
                 return false;
@@ -74,25 +86,25 @@ class Controller extends DB
         return file_put_contents($cacheFile, $data, LOCK_EX) !== false;
     }
 
-/**
- * Retrieve any cached file.
- *
- * For .json files, return decoded data.
- * For other files, return raw contents.
- *
- * $time is the cache lifetime in seconds.
- */
-    public function get_cached_file($file, $time = null)
+    /**
+     * Retrieve any cached file.
+     *
+     * For .json files, return decoded data.
+     * For other files, return raw contents.
+     *
+     * $time is the cache lifetime in seconds.
+     */
+    public function get_cached_file(string $file, int|string|null $time = null): mixed
     {
-        $file      = ltrim(trim($file), '/\\');
+        $file = ltrim(trim($file), '/\\');
         $cacheFile = $this->cache_path . DIRECTORY_SEPARATOR . $file;
 
         $cacheTime = ($time !== null && $time !== '')
             ? (int) $time
-            : $this->cache_time;
+            : (int) $this->cache_time;
 
         if (
-            ! is_file($cacheFile) ||
+            !is_file($cacheFile) ||
             (time() - filemtime($cacheFile)) >= $cacheTime
         ) {
             return null;
@@ -110,39 +122,43 @@ class Controller extends DB
 
         return $data;
     }
-    public function redirect($request, $urlname, array $data = [])
-    {
+
+    public function redirect(
+        ServerRequestInterface $request,
+        string $urlname,
+        array $data = []
+    ): ResponseInterface {
         $routeParser = RouteContext::fromRequest($request)->getRouteParser();
-        $url         = $routeParser->urlFor($urlname, $data);
+        $url = $routeParser->urlFor($urlname, $data);
 
-        $response = new \Slim\Psr7\Response();
-
-        return $response
+        return (new Response())
             ->withHeader('Location', $url)
             ->withStatus(302);
     }
 
-    public function json($data = [], $status = 200)
+    public function json(mixed $data = [], int $status = 200): ResponseInterface
     {
+        $payload = json_encode(
+            $data,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
 
-        $payload = json_encode($data);
-
-        $response = new \Slim\Psr7\Response();
-
-        $response->getBody()->write($payload);
+        $response = new Response();
+        $response->getBody()->write($payload ?: '');
 
         return $response
-            ->withHeader('Content-Type', 'application/json')
+            ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withStatus($status);
-
     }
 
-    public function xml($request, $tpl, $data = [])
-    {
+    public function xml(
+        ServerRequestInterface $request,
+        string $tpl,
+        array $data = []
+    ): ResponseInterface {
         $smarty = new Smarty();
 
-               $smarty->setTemplateDir(ABSPATH . '/src/Views/');
-
+        $smarty->setTemplateDir(ROOT_DIR . '/src/Views/');
 
         foreach ($data as $key => $value) {
             $smarty->assign($key, $value);
@@ -150,8 +166,7 @@ class Controller extends DB
 
         $xml = $smarty->fetch($tpl . '.xml');
 
-        $response = new \Slim\Psr7\Response();
-
+        $response = new Response();
         $response->getBody()->write($xml);
 
         return $response->withHeader(
@@ -159,156 +174,185 @@ class Controller extends DB
             'application/xml; charset=UTF-8'
         );
     }
-    public function html($request, $tpl, $data = null, $page_cache = null)
-    {
 
+    public function html(
+        ServerRequestInterface $request,
+        string $tpl,
+        ?array $data = null,
+        int|bool|null $page_cache = null
+    ): ResponseInterface {
         $smarty = new Smarty();
-        $smarty->setTemplateDir(ABSPATH . '/src/Views/');
-        $smarty->setCompileDir(ABSPATH . '/smarty/templates_c/');
-        $smarty->setConfigDir(ABSPATH . '/smarty/configs/');
-        $smarty->setCacheDir(ABSPATH . '/smarty/cache/');
 
-        $ENV                   = get($_ENV, 'APP_ENV', 'production');
-        $smarty->caching       = Smarty::CACHING_OFF;
+        $smarty->setTemplateDir(ROOT_DIR . '/src/Views/');
+        $smarty->setCompileDir(ROOT_DIR . '/smarty/templates_c/');
+        $smarty->setConfigDir(ROOT_DIR . '/smarty/configs/');
+        $smarty->setCacheDir(ROOT_DIR . '/smarty/cache/');
+
+        $env = get($_ENV, 'APP_ENV', 'production');
+
+        $smarty->caching = Smarty::CACHING_OFF;
         $smarty->compile_check = true;
         $smarty->force_compile = true;
 
-        if ($ENV == 'production' && $page_cache !== false) {
-
-            $smarty->caching        = Smarty::CACHING_LIFETIME_CURRENT;
-            $smarty->compile_check  = false;
-            $smarty->force_compile  = false;
-            $smarty->cache_lifetime = $this->cache_time;
+        if ($env === 'production' && $page_cache !== false) {
+            $smarty->caching = Smarty::CACHING_LIFETIME_CURRENT;
+            $smarty->compile_check = false;
+            $smarty->force_compile = false;
+            $smarty->cache_lifetime = (int) $this->cache_time;
         }
 
-        $response = new \Slim\Psr7\Response();
+        $response = new Response();
 
+        // Route information.
         $routeContext = RouteContext::fromRequest($request);
-        $route        = $routeContext->getRoute();
-        $routeName    = $route->getName();
-        $smarty->assign('pageClass', '');
-        if ($routeName) {
+        $route = $routeContext->getRoute();
+        $routeName = $route?->getName();
 
-            $explode = explode('.', $routeName);
-            $implode = implode(' ', $explode);
-            $smarty->assign('pageClass', $implode);
+        $pageClass = '';
+
+        if ($routeName) {
+            $pageClass = implode(' ', explode('.', $routeName));
         }
 
+        $smarty->assign('pageClass', $pageClass);
+
+        // Meta information.
         $meta = [
             'title'       => get($_ENV, 'APP_TITLE', ''),
             'description' => get($_ENV, 'APP_DESCRIPTION', ''),
             'image'       => get($_ENV, 'APP_META_IMAGE', ''),
             'url'         => $request->getUri(),
         ];
-        if (! empty($data)) {
+
+        if (!empty($data)) {
             foreach ($data as $key => $value) {
                 $smarty->assign($key, $value);
             }
 
-            if (! empty($data['meta'])) {
+            if (!empty($data['meta'])) {
                 $meta = array_merge($meta, $data['meta']);
             }
         }
 
         $smarty->assign('meta', $meta);
 
+        // CSRF token.
         $csrfContext = $_ENV['AJAX_CSRF_CONTEXT'];
-        $csrf        = new CSRF($csrfContext);
+        $csrf = new CSRF($csrfContext);
+
         $csrf->clearHashes($csrfContext);
-        $hash = $csrf->string($csrfContext);
-        $smarty->assign('csrfToken', $hash);
 
-        $smarty->assign('isUserLoggedIn', ! empty($_SESSION['user_username']) ? 1 : 0);
+        $smarty->assign(
+            'csrfToken',
+            $csrf->string($csrfContext)
+        );
 
-        $ENV = get($_ENV, 'APP_ENV', 'production');
-        $smarty->assign('isProduction', $ENV == 'production' ? 1 : 0);
+        // User session.
+        $smarty->assign(
+            'isUserLoggedIn',
+            !empty($_SESSION['user_id']) ? 1 : 0
+        );
+
+        $smarty->assign(
+            'isProduction',
+            $env === 'production' ? 1 : 0
+        );
+
         $smarty->assign('url', $_ENV['APP_URL']);
 
-        $smarty->registerFilter("output", [$this, 'minify_html']);
-        $smarty->registerPlugin("function", 'env', [$this, 'env']);
-        $smarty->registerPlugin("function", 'svg', [$this, 'svg']);
-        $smarty->registerPlugin("function", 'js', [$this, 'js']);
-        $smarty->registerPlugin("function", 'css', [$this, 'css']);
+        // Smarty plugins and filters.
+        $smarty->registerFilter('output', [$this, 'minify_html']);
+        $smarty->registerPlugin('function', 'env', [$this, 'env']);
+        $smarty->registerPlugin('function', 'svg', [$this, 'svg']);
+        $smarty->registerPlugin('function', 'js', [$this, 'js']);
+        $smarty->registerPlugin('function', 'css', [$this, 'css']);
 
         $html = $smarty->fetch($tpl . '.html', $page_cache);
 
         $response->getBody()->write($html);
 
         return $response;
-
     }
 
-    public function minify_html($tpl_output, $template)
+    public function minify_html(string $tpl_output, mixed $template): string
     {
-        $ENV = get($_ENV, 'APP_ENV', 'production');
+        $env = get($_ENV, 'APP_ENV', 'production');
 
-        if ($ENV === 'production') {
-            // Remove whitespace between HTML tags only
+        if ($env === 'production') {
+            // Remove whitespace between HTML tags only.
             $tpl_output = preg_replace('/>\s+</', '><', $tpl_output);
 
-            // Remove spaces and tabs at line boundaries, not within attributes
+            // Remove spaces and tabs at line boundaries.
             $tpl_output = preg_replace('/^[\t ]+|[\t ]+$/m', '', $tpl_output);
 
-            // Remove empty lines
+            // Remove empty lines.
             $tpl_output = preg_replace('/\n{2,}/', "\n", $tpl_output);
         }
 
         return $tpl_output;
     }
 
-    public function env($params = [])
+    public function env(array $params = []): mixed
     {
-
         if (empty($params['var'])) {
-
             return '';
         }
 
         return get($_ENV, get($params, 'var', 'DEFAULT'), '');
     }
-    public function svg($params, $template)
+
+    public function svg(array $params, mixed $template): string
     {
-        if (! empty($params['file'])) {
-            $path = ABSPATH . '/public/svgs/' . $params['file'] . '.svg';
-            return file_exists($path) ? file_get_contents($path) : '';
+        if (!empty($params['file'])) {
+            $path = ROOT_DIR . '/public/svgs/' . $params['file'] . '.svg';
+
+            return file_exists($path)
+                ? file_get_contents($path) ?: ''
+                : '';
         }
+
         return '';
     }
 
-    public function js($params, $template)
+    public function js(array $params, mixed $template): string
     {
-        $file = isset($params['file']) ? $params['file'] : '';
-        if (! $file) {
+        $file = $params['file'] ?? '';
+
+        if (!$file) {
             return '';
         }
 
-        // Version number (can be static or dynamic)
-        $version = isset($_ENV['APP_VERSION']) ? $_ENV['APP_VERSION'] : '1.0.0';
+        $version = $_ENV['APP_VERSION'] ?? '1.0.0';
+        $baseUrl = isset($_ENV['url'])
+            ? rtrim($_ENV['url'], '/')
+            : '';
 
-        // Optional: base URL
-        $baseUrl = isset($_ENV['url']) ? rtrim($_ENV['url'], '/') : '';
+        $src = ($baseUrl ? $baseUrl . '/' : '')
+            . $file . '?v=' . $version;
 
-        $src = ($baseUrl ? $baseUrl . '/' : '') . $file . '?v=' . $version;
-
-        return '<script src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '"></script>';
+        return '<script src="' .
+            htmlspecialchars($src, ENT_QUOTES, 'UTF-8') .
+            '"></script>';
     }
 
-    public function css($params, $template)
+    public function css(array $params, mixed $template): string
     {
-        $file = isset($params['file']) ? $params['file'] : '';
-        if (! $file) {
+        $file = $params['file'] ?? '';
+
+        if (!$file) {
             return '';
         }
 
-        // Version number (can be static or dynamic)
-        $version = isset($_ENV['APP_VERSION']) ? $_ENV['APP_VERSION'] : '1.0.0';
+        $version = $_ENV['APP_VERSION'] ?? '1.0.0';
+        $baseUrl = isset($_ENV['APP_URL'])
+            ? rtrim($_ENV['APP_URL'], '/')
+            : '';
 
-        // Optional: base URL
-        $baseUrl = isset($_ENV['APP_URL']) ? rtrim($_ENV['APP_URL'], '/') : '';
+        $src = ($baseUrl ? $baseUrl . '/' : '')
+            . $file . '?v=' . $version;
 
-        $src = ($baseUrl ? $baseUrl . '/' : '') . $file . '?v=' . $version;
-
-        return '<link href="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" rel="stylesheet" />';
+        return '<link href="' .
+            htmlspecialchars($src, ENT_QUOTES, 'UTF-8') .
+            '" rel="stylesheet" />';
     }
-
 }

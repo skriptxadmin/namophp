@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Helpers;
 
 use Monolog\Formatter\LineFormatter;
@@ -6,36 +7,55 @@ use Monolog\Handler\FirePHPHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger as Monologger;
+use Stringable;
 
 class Logger
 {
+    private string $channel;
 
-    private $channel;
-    private $logBase;
+    private string $logBase;
 
-    public function __construct($channel = '')
+    public function __construct(string $channel = '')
     {
         $this->channel = $channel ?: 'app';
-        $this->logBase = ABSPATH . '/logger';
+        $this->logBase = ROOT_DIR . '/logger';
     }
 
+    /**
+     * Create and configure a Monolog instance.
+     */
     private function getLogger(Level $level, string $type): Monologger
     {
         $logger = new Monologger($this->channel);
 
-        // Ensure directory exists
-        $dir = $this->logBase . '/' . $type . '/' . date('Y-m-d');
-        if (! is_dir($dir)) {
-            mkdir($dir, 0777, true);
+        $directory = $this->logBase
+            . DIRECTORY_SEPARATOR . $type
+            . DIRECTORY_SEPARATOR . date('Y-m-d');
+
+        // Ensure log directory exists.
+        if (
+            !is_dir($directory) &&
+            !mkdir($directory, 0755, true) &&
+            !is_dir($directory)
+        ) {
+            throw new \RuntimeException(
+                "Unable to create log directory: {$directory}"
+            );
         }
 
-        $file    = $dir . '/' . date('H') . '.log';
+        $file = $directory
+            . DIRECTORY_SEPARATOR
+            . date('H')
+            . '.log';
+
         $handler = new StreamHandler($file, $level);
 
-        // Custom date + line format
-        $dateFormat = "d-m-Y H:i:s";
-        $output     = "[%datetime%] %channel%.%level_name%: %message% %context%\n";
-        $formatter  = new LineFormatter($output, $dateFormat, true, true);
+        $formatter = new LineFormatter(
+            "[%datetime%] %channel%.%level_name%: %message% %context%\n",
+            'd-m-Y H:i:s',
+            true,
+            true
+        );
 
         $handler->setFormatter($formatter);
 
@@ -45,25 +65,81 @@ class Logger
         return $logger;
     }
 
-    public function access($message, array $context = []): void
+    /**
+     * Write an access log.
+     */
+    public function access(mixed $message, array $context = []): void
     {
-
-        $this->getLogger(Level::Info, 'access')->info($this->stringify($message), $context);
+        $this->write(Level::Info, 'access', $message, $context);
     }
 
-    public function error($message, array $context = []): void
+    /**
+     * Write an error log.
+     */
+    public function error(mixed $message, array $context = []): void
     {
-        $this->getLogger(Level::Error, 'error')->error($this->stringify($message), $context);
+        $this->write(Level::Error, 'error', $message, $context);
     }
 
-    private function stringify($message): string
+    /**
+     * Write a database log.
+     */
+    public function database(mixed $message, array $context = []): void
     {
-        if ($message instanceof \Stringable) {
+        $this->write(Level::Error, 'database', $message, $context);
+    }
+
+    /**
+     * Write a mobile debug log.
+     */
+    public function info(mixed $message, array $context = []): void
+    {
+        // Preserved original Error level.
+        $this->write(Level::Error, 'Mobile Debug', $message, $context);
+    }
+
+    /**
+     * Central logging method.
+     */
+    private function write(
+        Level $level,
+        string $type,
+        mixed $message,
+        array $context = []
+    ): void {
+        $logger = $this->getLogger($level, $type);
+
+        $logger->log(
+            $level,
+            $this->stringify($message),
+            $context
+        );
+    }
+
+    /**
+     * Convert messages into strings.
+     */
+    private function stringify(mixed $message): string
+    {
+        if ($message instanceof Stringable) {
             return (string) $message;
         }
+
         if (is_array($message) || is_object($message)) {
-            return json_encode($message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return json_encode(
+                $message,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+            ) ?: '[Unable to encode log message]';
         }
+
+        if (is_bool($message)) {
+            return $message ? 'true' : 'false';
+        }
+
+        if ($message === null) {
+            return 'null';
+        }
+
         return (string) $message;
     }
 }

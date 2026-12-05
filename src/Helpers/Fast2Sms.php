@@ -1,59 +1,85 @@
 <?php
+
 namespace App\Helpers;
+
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
 
 class Fast2Sms
 {
+    private string $key;
 
-    private $key;
+    private Client $client;
+
+    private const BASE_URL = 'https://www.fast2sms.com';
 
     public function __construct()
     {
-        $this->key = $_ENV['FAST2SMS_KEY'];
+        $this->key = $_ENV['FAST2SMS_KEY'] ?? '';
 
+        if ($this->key === '') {
+            throw new \RuntimeException('FAST2SMS_KEY is not configured.');
+        }
+
+        $this->client = new Client([
+            'base_uri' => self::BASE_URL,
+            'timeout'  => 15,
+        ]);
     }
 
-    public function send($mobile, $otp)
+    /**
+     * Send OTP using Fast2SMS bulkV2 API.
+     */
+    public function send(string $mobile, string|int $otp): array
     {
-
-        $client = new \GuzzleHttp\Client();
-
-        $response = $client->get('https://www.fast2sms.com/dev/bulkV2', [
-            'headers' => [
-                'Authorization' => $this->key,
-            ],
-            'query'   => [
+        $response = $this->client->get('/dev/bulkV2', [
+            'headers' => $this->getHeaders(),
+            'query' => [
                 'variables_values' => $otp,
                 'route'            => 'otp',
                 'numbers'          => $mobile,
             ],
         ]);
 
-        $result = json_decode($response->getBody()->getContents(), true);
-
-        return $result;
+        return json_decode(
+            $response->getBody()->getContents(),
+            true
+        ) ?? [];
     }
 
-    public function send_post($mobile, $otp)
+    /**
+     * Send OTP using Fast2SMS OTP API.
+     */
+    public function send_post(string $mobile, string|int $otp): bool
     {
-
-        $client = new \GuzzleHttp\Client();
-
-        $url     = 'https://www.fast2sms.com/dev/otp/send';
-        $headers = [
-            'Authorization' => $this->key,
-            'accept'        => 'application/json',
-            'content-type'  => 'application/json',
-        ];
         $body = [
             'mobile' => $mobile,
             'otp'    => $otp,
             'otp_id' => uniqid('ezpze'),
         ];
-        $response = $client->request('POST', $url, [
-            'body'    => json_encode($body),
-            'headers' => $headers,
+
+        $this->client->post('/dev/otp/send', [
+            'headers' => $this->getHeaders(true),
+            'json'    => $body,
         ]);
 
         return true;
+    }
+
+    /**
+     * Common API headers.
+     */
+    private function getHeaders(bool $json = false): array
+    {
+        $headers = [
+            'Authorization' => $this->key,
+            'Accept'        => 'application/json',
+        ];
+
+        if ($json) {
+            $headers['Content-Type'] = 'application/json';
+        }
+
+        return $headers;
     }
 }

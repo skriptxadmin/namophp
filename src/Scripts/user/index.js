@@ -1,2 +1,0 @@
-import "./logout";
-import "./dashboard";

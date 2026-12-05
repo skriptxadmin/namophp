@@ -1,130 +1,197 @@
+
 <?php
 
-define('ABSPATH', __DIR__ . '/..');
-
-session_start();
-
-require ABSPATH . '/vendor/autoload.php';
-
-use App\Middlewares\Globals\CorsMiddleware;
-use App\Middlewares\Globals\LoggerMiddleware;
-use App\Middlewares\Globals\RateLimitMiddleware;
+use App\Helpers\Logger;
+use Dotenv\Dotenv;
+use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpMethodNotAllowedException;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Factory\AppFactory;
+use Slim\Routing\RouteCollectorProxy;
+use Throwable;
 
-$dotenv = \Dotenv\Dotenv::createImmutable(ABSPATH);
+define('ROOT_DIR', dirname(__DIR__));
+define('PUBLIC_DIR', __DIR__);
 
-$dotenv->load();
+require ROOT_DIR . '/vendor/autoload.php';
 
-date_default_timezone_set($_ENV['APP_TIMEZONE']);
+// Load environment variables
+Dotenv::createImmutable(ROOT_DIR)->safeLoad();
 
+date_default_timezone_set($_ENV['APP_TIMEZONE'] ?? 'Asia/Kolkata');
+
+// Start session
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+// Create Slim application
 $app = AppFactory::create();
 
-$app->options('/{routes:.+}', function ($request, $response, $args) {
+// Handle OPTIONS requests
+$app->options('/{routes:.+}', function (Request $request, Response $response): Response {
     return $response;
 });
 
-$app->add(new CorsMiddleware());
-$app->add(new RateLimitMiddleware());
+/**
+ * Global middlewares
+ *
+ * $app->add(new CorsMiddleware());
+ * $app->add(new RateLimitMiddleware());
+ * $app->add(new DevelopmentTimingMiddleware());
+ * $app->add(new LoggerMiddleware());
+ */
+
+// Middleware
+$app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
 
-$app->addBodyParsingMiddleware();
+// API routes
+$app->group('/api', function (RouteCollectorProxy $group): void {
+    require ROOT_DIR . '/src/Routes/api.php';
+});
 
-require ABSPATH . '/src/Routes/web.php';
-require ABSPATH . '/src/Routes/ajax.php';
-require ABSPATH . '/src/Routes/api.php';
-require ABSPATH . '/src/Routes/cron.php';
-require ABSPATH . '/src/Routes/sitemap.php';
+// Web routes
+require ROOT_DIR . '/src/Routes/web.php';
 
-$app->add(new LoggerMiddleware());
+// Error handling configuration
+$debug = filter_var(
+    $_ENV['APP_DEBUG'] ?? false,
+    FILTER_VALIDATE_BOOLEAN
+);
 
-$errorMiddleware = $app->addErrorMiddleware(true, true, true);
+$errorMiddleware = $app->addErrorMiddleware(
+    $debug,
+    true,
+    true
+);
 
-$errorMiddleware->setErrorHandler(HttpNotFoundException::class,
-    function (Request $request, Throwable $exception, bool $displayErrorDetails) use ($app) {
+// Determine whether the request expects JSON
+$wantsJson = static function (Request $request): bool {
+    $isAjax = strtolower(
+        $request->getHeaderLine('X-Requested-With')
+    ) === 'xmlhttprequest';
 
-        $response = $app->getResponseFactory()->createResponse();
-        $isAjax   = strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest';
+    $accept = $request->getHeaderLine('Accept');
 
-        $accept = $request->getHeaderLine('Accept');
-        $isJson = str_contains($accept, 'application/json');
+    return $isAjax || str_contains($accept, 'application/json');
+};
 
-        if ($isAjax || $isJson) {
-            $payload = ['error' => 'Unidentified Route'];
-            $response->getBody()->write(json_encode($payload));
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(404);
+// JSON error response
+$jsonError = static function (
+    Response $response,
+    int $status,
+    string $error,
+    ?string $message = null
+): Response {
+    $payload = ['error' => $error];
+
+    if ($message !== null) {
+        $payload['message'] = $message;
+    }
+
+    $response->getBody()->write(
+        json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE)
+    );
+
+    return $response
+        ->withHeader('Content-Type', 'application/json')
+        ->withStatus($status);
+};
+
+// Redirect to a named web error route
+$redirectToErrorPage = static function (
+    string $routeName
+) use ($app): Response {
+    $response = $app->getResponseFactory()->createResponse();
+
+    $url = $app->getRouteCollector()
+        ->getRouteParser()
+        ->urlFor($routeName);
+
+    return $response
+        ->withHeader('Location', $url)
+        ->withStatus(302);
+};
+
+// 404 - Route not found
+$errorMiddleware->setErrorHandler(
+    HttpNotFoundException::class,
+    function (
+        Request $request,
+        Throwable $exception,
+        bool $displayErrorDetails
+    ) use ($app, $wantsJson, $jsonError, $redirectToErrorPage): Response {
+
+        if ($wantsJson($request)) {
+            $response = $app->getResponseFactory()->createResponse();
+
+            return $jsonError(
+                $response,
+                404,
+                'Unidentified Route'
+            );
         }
 
-        $routeParser = $app->getRouteCollector()->getRouteParser();
-        $url         = $routeParser->urlFor('web.404');
-
-        return $response
-            ->withHeader('Location', $url)
-            ->withStatus(302); // redirect to 404 page
+        return $redirectToErrorPage('web.404');
     }
 );
 
-$errorMiddleware->setErrorHandler(HttpMethodNotAllowedException::class,
-    function (Request $request, Throwable $exception, bool $displayErrorDetails) use ($app) {
+// 405 - Method not allowed
+$errorMiddleware->setErrorHandler(
+    HttpMethodNotAllowedException::class,
+    function (
+        Request $request,
+        Throwable $exception,
+        bool $displayErrorDetails
+    ) use ($app, $wantsJson, $jsonError, $redirectToErrorPage): Response {
 
-        $response = $app->getResponseFactory()->createResponse();
+        if ($wantsJson($request)) {
+            $response = $app->getResponseFactory()->createResponse();
 
-        $isAjax = strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest';
-
-        $accept = $request->getHeaderLine('Accept');
-        $isJson = str_contains($accept, 'application/json');
-
-        if ($isAjax || $isJson) {
-            $payload = ['error' => 'Unidentified Route'];
-            $response->getBody()->write(json_encode($payload));
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(404);
+            return $jsonError(
+                $response,
+                405,
+                'Method Not Allowed'
+            );
         }
 
-        $routeParser = $app->getRouteCollector()->getRouteParser();
-        $url         = $routeParser->urlFor('web.404');
-
-        return $response
-            ->withHeader('Location', $url)
-            ->withStatus(302); // redirect to 404 page
+        return $redirectToErrorPage('web.404');
     }
 );
 
+// Default application error handler
 $errorMiddleware->setDefaultErrorHandler(
-    function (Request $request, Throwable $exception, bool $displayErrorDetails) use ($app) {
+    function (
+        Request $request,
+        Throwable $exception,
+        bool $displayErrorDetails
+    ) use ($app, $wantsJson, $jsonError, $redirectToErrorPage): Response {
 
-        $response = $app->getResponseFactory()->createResponse();
+        // Log exception
+        $logger = new Logger('error');
 
-        $logger       = new \App\Helpers\Logger('error');
-        $uri          = $request->getUri();
-        $errorMessage = $exception->getMessage();
-        $logger->error($uri, [$errorMessage]);
+        $logger->error((string) $request->getUri(), [
+            'message' => $exception->getMessage(),
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ]);
 
-        $isAjax = strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest';
+        if ($wantsJson($request)) {
+            $response = $app->getResponseFactory()->createResponse();
 
-        $accept = $request->getHeaderLine('Accept');
-        $isJson = str_contains($accept, 'application/json');
-
-        if ($isAjax || $isJson) {
-            $payload = ['error' => 'Application Error', 'message' => $exception->getMessage()];
-            $response->getBody()->write(json_encode($payload));
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(404);
+            return $jsonError(
+                $response,
+                500,
+                'Application Error',
+                $displayErrorDetails ? $exception->getMessage() : null
+            );
         }
 
-        $routeParser = $app->getRouteCollector()->getRouteParser();
-        $url         = $routeParser->urlFor('web.500');
-
-        return $response
-            ->withHeader('Location', $url)
-            ->withStatus(302); // redirect to 404 page
+        return $redirectToErrorPage('web.500');
     }
 );
 
+// Run application
 $app->run();

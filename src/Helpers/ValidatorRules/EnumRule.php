@@ -6,17 +6,16 @@ use Rakit\Validation\Rule;
 
 class EnumRule extends Rule
 {
-    protected $message = ":attribute does not match";
+    protected $message = ':attribute does not match';
 
     protected $fillableParams = ['values'];
 
     public function check($value): bool
     {
-       
         $values = $this->parameter('values');
 
-        $exploded = explode(';', $values);
+        $allowedValues = explode(';', strtolower($values));
 
-        return in_array(strtolower($value), $exploded);
+        return in_array(strtolower((string) $value), $allowedValues, true);
     }
 }

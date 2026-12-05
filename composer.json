@@ -13,8 +13,8 @@
         "lodash-php/lodash-php": "^0.09.0",
         "razorpay/razorpay": "2.*",
         "guzzlehttp/guzzle": "^7.9",
-        "mailgun/mailgun-php": "^4.3"
-
+        "mailgun/mailgun-php": "^4.3",
+        "ramsey/uuid": "^4.9"
     },
     "autoload": {
         "psr-4": {

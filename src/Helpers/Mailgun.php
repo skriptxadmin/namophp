@@ -1,47 +1,61 @@
 <?php
+
 namespace App\Helpers;
 
 use Mailgun\Mailgun as MailgunSdk;
+use Mailgun\Exception\HttpClientException;
+use Mailgun\Model\Message\SendResponse;
 
 class Mailgun
 {
+    private string $key;
 
-    private $key;
+    private string $domain;
 
-    private $domain;
-
-    private $mg;
+    private MailgunSdk $mg;
 
     public function __construct()
     {
+        $this->key = $_ENV['MAILGUN_KEY'] ?? '';
+        $this->domain = $_ENV['MAILGUN_DOMAIN'] ?? '';
 
-        $this->key = $_ENV['MAILGUN_KEY'];                                                            // $this->mg =  Mailgun::create('key-example'); // For US servers
-        $this->domain = $_ENV['MAILGUN_DOMAIN'];                                                            // $this->mg =  Mailgun::create('key-example'); // For US servers
-        $this->mg = MailgunSdk::create($this->key); // For EU servers
-    }
-
-    public function send($args)
-    {
-
-        if(empty($args['from'])){
-
-            $args['from'] = 'postmaster@'.$this->domain;
+        if ($this->key === '' || $this->domain === '') {
+            throw new \RuntimeException(
+                'Mailgun configuration is incomplete.'
+            );
         }
 
-        if(empty($args['to'])){
+        $this->mg = MailgunSdk::create($this->key);
+    }
 
+    /**
+     * Send an email using Mailgun.
+     *
+     * Required:
+     * - to
+     * - subject
+     * - text or html
+     *
+     * Optional:
+     * - from
+     */
+    public function send(array $args): SendResponse|string|false
+    {
+        if (empty($args['from'])) {
+            $args['from'] = 'postmaster@' . $this->domain;
+        }
+
+        if (empty($args['to'])) {
             return 'To address is not available';
         }
 
-        try{
-            $sent =  $this->mg->messages()->send($this->domain, $args);
+        try {
+            return $this->mg
+                ->messages()
+                ->send($this->domain, $args);
 
-            return $sent;
-
-        }catch(Exception $e){
-
+        } catch (\Throwable $e) {
             return false;
         }
-      
     }
 }

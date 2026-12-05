@@ -1,25 +1,25 @@
-# 🧩 NAMO PHP — Lightweight PHP API Framework
+# 🧩 NAMO PHP — Lightweight PHP Framework
 
-**NAMO PHP** is a lightweight PHP micro-framework built on [Slim 4](https://www.slimframework.com/), designed to simplify the development of secure, maintainable, and scalable web applications and REST APIs.
+**NAMO PHP** is a lightweight PHP framework built on [Slim 4](https://www.slimframework.com/), designed to provide a clean and practical foundation for building web applications and REST APIs.
 
-It integrates essential backend components such as JWT authentication, request validation, middleware, logging, and database operations through Medoo. It also includes a JavaScript and CSS asset build workflow powered by npm and esbuild.
+It brings together essential backend tools such as Medoo, Rakit Validation, JWT authentication, middleware, logging, and Smarty templates. It also includes an esbuild-powered frontend workflow for managing application assets and third-party libraries.
 
-NAMO PHP provides a clean foundation for building PHP applications with practical examples, reusable components, and a straightforward development workflow.
+NAMO PHP focuses on simplicity, reusable components, and a straightforward development workflow without unnecessary framework complexity.
 
 ---
 
 ## ✨ Features
 
+- 🚀 **Slim 4** — Lightweight routing and HTTP request handling.
+- 🗄️ **Medoo** — Simple and efficient database operations.
 - 🔐 **JWT Authentication** — Token-based authentication for API endpoints.
-- 🧰 **Request Validation** — Input validation powered by Rakit Validation.
-- ⚙️ **Middleware Support** — Authentication, CORS, and other request-processing middleware.
-- 🗄️ **Database Operations** — Simplified database queries using Medoo and PDO.
+- 🧰 **Rakit Validation** — Request and input validation.
+- ⚙️ **Middleware Support** — Authentication and request-processing middleware.
 - 📝 **Application Logging** — Logging and debugging with Monolog.
-- 🧭 **Flexible Routing** — Route definitions, route groups, and dynamic URL parameters.
-- 🎨 **Asset Management** — JavaScript and CSS bundling using esbuild.
-- 📦 **Library Bundling** — Centralized configuration for frontend libraries.
-- 🧩 **Smarty Integration** — Convenient template helpers for loading static assets.
-- 📚 **Example Implementations** — Sample code to help developers get started quickly.
+- 🎨 **Smarty Templates** — Server-side template rendering.
+- 📦 **Frontend Library Bundling** — Centralized third-party library configuration.
+- ⚡ **esbuild** — JavaScript and SCSS bundling with development watch mode.
+- 📚 **Examples and Documentation** — Sample implementations and reference documentation.
 
 ---
 
@@ -27,7 +27,7 @@ NAMO PHP provides a clean foundation for building PHP applications with practica
 
 ### Prerequisites
 
-Make sure the following tools are installed on your development machine:
+Make sure the following tools are installed:
 
 - PHP and Composer
 - Node.js and npm
@@ -45,12 +45,10 @@ cd namophp
 ### 2. Install PHP dependencies
 
 ```bash
-composer update
+composer install
 ```
 
-This resolves and installs the PHP dependencies defined in `composer.json`.
-
-For a reproducible installation using an existing `composer.lock` file, use `composer install` instead.
+This installs the PHP dependencies defined in `composer.json`.
 
 ### 3. Install JavaScript dependencies
 
@@ -58,7 +56,7 @@ For a reproducible installation using an existing `composer.lock` file, use `com
 npm install
 ```
 
-This installs the frontend build tools and JavaScript libraries defined in `package.json`.
+This installs the frontend tools and libraries defined in `package.json`.
 
 ### 4. Configure the environment
 
@@ -68,7 +66,7 @@ Copy the example environment file:
 cp .env.example .env
 ```
 
-Update `.env` with your application configuration, including the environment, database connection, and JWT secret where applicable.
+Update `.env` with your application configuration, including database credentials, application settings, and JWT secrets where applicable.
 
 Example:
 
@@ -76,39 +74,41 @@ Example:
 APP_ENV=local
 ```
 
-Use the appropriate environment setting for development or production according to your application's configuration.
-
-**Important:** Keep production secrets out of version control.
+Keep production secrets out of version control.
 
 ### 5. Build frontend libraries
 
-NAMO PHP uses `esbuild-libs.conf.js` to configure the frontend libraries that need to be bundled.
-
-To add or modify libraries, update this configuration file and run:
+Build the configured third-party libraries:
 
 ```bash
 npm run esbuild:libs
 ```
 
-This builds the configured libraries for use by your application.
+The library configuration is maintained in `esbuild-libs-conf.js`. Generated library assets are placed in `public/libs/`.
 
-### 6. Start development mode
+### 6. Start frontend development mode
 
 ```bash
 npm run dev
 ```
 
-Use this command to run the configured frontend development workflow.
+This starts the application asset builder in watch mode. Changes to JavaScript and SCSS files are automatically rebuilt.
 
-### 7. Build for production
+### 7. Build frontend assets for production
 
 ```bash
 npm run build
 ```
 
-Use the production build command to generate optimized frontend assets for deployment.
+This generates optimized application JavaScript and CSS assets.
 
 ### 8. Start the PHP development server
+
+```bash
+npm run serve
+```
+
+Or run it directly:
 
 ```bash
 php -S localhost:9999 -t public
@@ -118,42 +118,65 @@ Open the application at:
 
 http://localhost:9999
 
-This built-in PHP server is intended for local development and testing, not production hosting.
+The built-in PHP server is intended for local development and testing, not production hosting.
 
 ---
 
-## 📁 Static Assets
+## 📁 Project Structure
 
-Place publicly accessible static files inside the `public` directory.
+The project follows a simple and organized directory structure:
 
-### Loading assets in HTML templates
-
-Use the configured application URL when referencing assets:
-
-```html
-<link rel="stylesheet" href="{$url}/styles/app.css">
+```text
+NAMO PHP/
+│
+├── public/                 # Public entry point and generated assets
+│
+├── src/
+│   ├── Constants/          # Application constants
+│   ├── Controllers/        # Application controllers
+│   ├── Database/           # Migration and seeder managers
+│   ├── Helpers/            # Reusable helper classes
+│   ├── Middlewares/        # Request middleware
+│   ├── Models/             # Application models
+│   ├── Routes/             # Web and API routes
+│   ├── Scripts/            # Application JavaScript
+│   ├── Styles/             # Application SCSS
+│   └── Views/              # Smarty templates
+│
+├── SampleCodes/            # Useful sample implementations
+│
+├── esbuild-app.js          # Application asset builder
+├── esbuild-libs.js         # Third-party library builder
+├── esbuild-libs-conf.js    # Third-party library configuration
+│
+├── composer.json
+├── package.json
+└── .env
 ```
 
-### Loading assets using Smarty helpers
+Some directories contain additional documentation and examples:
 
-NAMO PHP provides convenient template helpers for including CSS and JavaScript files:
+| File | Description |
+|---|---|
+| `src/Models/Models.md` | Model-related documentation |
+| `src/Helpers/Helpers.md` | Available helpers and usage |
+| `Application Specific Javascript.md` | Application JavaScript build workflow |
+| `Frontend Libraries.md` | Third-party frontend library configuration |
+| `src/Database/MigrationManager.php` | Database migration manager |
+| `src/Database/SeederManager.php` | Database seeder manager |
 
-```smarty
-{css file="styles/app.css"}
-{js file="scripts/app.js"}
-```
+Example middleware implementations are also available:
 
-Ensure that the referenced files exist in the public assets directory and that the helper configuration matches your project setup.
+- `src/Middlewares/ExampleBeforeMiddleware.php`
+- `src/Middlewares/ExampleAfterMiddleware.php`
 
 ---
 
 ## 🧭 Routing
 
-NAMO PHP uses Slim 4 routing. Refer to the provided examples for route registration, route groups, middleware, and controller organization.
+NAMO PHP uses Slim 4 routing. Routes can be registered individually or grouped with middleware.
 
 ### Dynamic routes
-
-Define a route with a dynamic `slug` parameter:
 
 ```php
 $group->get(
@@ -162,7 +185,7 @@ $group->get(
 )->setName('roles.get');
 ```
 
-### Accessing route parameters in a controller
+### Accessing route parameters
 
 Slim passes route parameters through the `$args` array.
 
@@ -185,7 +208,7 @@ public function get(
 }
 ```
 
-Refer to the included examples for additional routing patterns and controller implementations.
+Refer to the route and controller examples in `SampleCodes/` for additional patterns.
 
 ---
 
@@ -204,12 +227,9 @@ $rules = [
     'pin' => 'required|min:6|max:6|regex:/^[1-9][0-9]*$/',
 ];
 
-$messages = [];
-
 $validationResult = $validator->make(
     $data,
-    $rules,
-    $messages
+    $rules
 );
 
 if ($validationResult !== true) {
@@ -221,9 +241,9 @@ if ($validationResult !== true) {
 $validData = $validator->validData;
 ```
 
-The example validates a six-digit PIN that cannot begin with zero. When validation fails, the API returns a `422 Unprocessable Entity` response.
+The example validates a six-digit PIN that cannot begin with zero.
 
-Use `$validData` to work with the validated input rather than trusting the original request data.
+Use `$validData` to work with validated input rather than directly trusting the original request data.
 
 ---
 
@@ -235,17 +255,13 @@ When authentication middleware attaches the user ID to the request, retrieve it 
 $user_id = $request->getAttribute('user_id');
 ```
 
-This assumes the authentication middleware has already validated the request and populated the `uid` attribute.
-
-Refer to the authentication examples for the complete JWT and middleware workflow.
+Refer to the authentication and middleware examples in `SampleCodes/` for the complete workflow.
 
 ---
 
 ## 🗄️ Database Operations with Medoo
 
-NAMO PHP uses [Medoo](https://medoo.in/) to simplify database interactions.
-
-The following examples demonstrate the database methods used in the framework.
+NAMO PHP uses [Medoo](https://medoo.in/) for database operations.
 
 ### Select records
 
@@ -262,7 +278,7 @@ $rows = $this->db->select(
 // Select a single column
 $rows = $this->db->select('table-name', 'id');
 
-// Select a column with a condition
+// Select with a condition
 $rows = $this->db->select(
     'table-name',
     'id',
@@ -303,25 +319,162 @@ $result = $this->db->delete(
 );
 ```
 
-Replace `table-name`, `$data`, and `$where` with the appropriate values for your application.
+Replace the table name, data, and conditions with the appropriate values for your application.
+
+For model-related conventions, refer to `src/Models/Models.md`.
 
 ---
 
-## 📚 Examples and Reference
+## 🗃️ Database Migrations and Seeders
 
-NAMO PHP includes examples demonstrating common application development patterns.
+NAMO PHP includes database migration and seeder managers under:
 
-Use the provided examples as the primary reference for:
+```text
+src/Database/
+├── MigrationManager.php
+└── SeederManager.php
+```
 
-- User registration and login using JWT
-- Protected API routes and authenticated user access
-- Request validation and error responses
-- Middleware configuration
-- Database queries using Medoo
-- Dynamic routes and controller methods
-- Application asset loading and frontend library bundling
+Use these components to organize database schema changes and initial or sample data.
 
-Review the existing project structure before adding new controllers, routes, middleware, or helpers so that your implementation follows the framework's conventions.
+Refer to the corresponding implementation and examples in `SampleCodes/` when integrating them into your project.
+
+---
+
+## 🎨 Frontend Asset Management
+
+NAMO PHP uses [esbuild](https://esbuild.github.io/) to bundle application JavaScript, SCSS, and third-party frontend libraries.
+
+There are two separate build workflows.
+
+### 1. Third-party frontend libraries
+
+Configure the libraries in:
+
+```text
+esbuild-libs-conf.js
+```
+
+Build them using:
+
+```bash
+npm run esbuild:libs
+```
+
+Generated files are placed in:
+
+```text
+public/libs/
+```
+
+Refer to `Frontend Libraries.md` for configuration and usage details.
+
+### 2. Application-specific JavaScript and SCSS
+
+Application JavaScript is maintained inside:
+
+```text
+src/Scripts/
+```
+
+The build system discovers JavaScript entry points and generates bundles under:
+
+```text
+public/scripts/
+```
+
+For example:
+
+```text
+src/Scripts/
+├── index.js
+├── dashboard/
+│   └── index.js
+└── users/
+    └── index.js
+```
+
+Generates:
+
+```text
+public/scripts/
+├── index.js
+├── dashboard.js
+└── users.js
+```
+
+When a directory contains an `index.js`, its contents are bundled into a single output file. If a directory does not contain an `index.js`, its individual JavaScript files are built separately.
+
+SCSS is maintained inside:
+
+```text
+src/Styles/
+```
+
+The main stylesheet is:
+
+```text
+src/Styles/app.scss
+```
+
+It is compiled into:
+
+```text
+public/styles/app.css
+```
+
+Start watch mode during development:
+
+```bash
+npm run dev
+```
+
+Build optimized assets for production:
+
+```bash
+npm run build
+```
+
+Refer to `Application Specific Javascript.md` for more details.
+
+### Loading assets in Smarty
+
+Use the configured Smarty helpers to include generated assets:
+
+```smarty
+{css file="styles/app.css"}
+{js file="scripts/dashboard.js"}
+```
+
+Make sure the referenced files exist in the public assets directory and that the helper configuration matches your project.
+
+---
+
+## 📚 Sample Codes and Documentation
+
+The repository includes a `SampleCodes/` directory at the project root.
+
+These examples demonstrate useful implementation patterns and can be used as a starting point when developing your application.
+
+**Important:** Sample code is provided for reference. Review and update it according to your application's requirements before using it.
+
+Additional documentation is available alongside the relevant source directories and at the project root.
+
+---
+
+## 📦 Deployment
+
+NAMO PHP is designed to remain lightweight.
+
+When preparing the project for deployment or distribution, you can exclude the `vendor/` directory from the ZIP package. The project ZIP without `vendor/` is less than 1 MB.
+
+Install the PHP dependencies on the target environment using Composer:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+Make sure the required PHP extensions, environment configuration, database connection, and generated frontend assets are available on the server.
 
 ---
 
@@ -330,13 +483,13 @@ Review the existing project structure before adding new controllers, routes, mid
 | Technology | Purpose |
 |---|---|
 | [Slim 4](https://www.slimframework.com/) | PHP routing and HTTP request handling |
+| [Medoo](https://medoo.in/) | Database abstraction |
 | [Rakit Validation](https://github.com/rakit/validation) | Input validation |
 | [Firebase PHP-JWT](https://github.com/firebase/php-jwt) | JWT authentication |
 | [Monolog](https://github.com/Seldaek/monolog) | Application logging |
-| [Medoo](https://medoo.in/) | Database abstraction |
 | [Smarty](https://www.smarty.net/) | Template rendering |
-| [Node.js](https://nodejs.org/) and npm | Frontend tooling and dependency management |
-| [esbuild](https://esbuild.github.io/) | JavaScript and CSS asset bundling |
+| [Node.js](https://nodejs.org/) and npm | Frontend tooling |
+| [esbuild](https://esbuild.github.io/) | Asset bundling |
 
 ---
 
@@ -366,4 +519,4 @@ GitHub: [skriptxadmin](https://github.com/skriptxadmin)
 
 ---
 
-**NAMO PHP — A practical foundation for building PHP applications and APIs.**
+**NAMO PHP — A practical, lightweight foundation for building PHP applications and APIs.**

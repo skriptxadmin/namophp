@@ -1,19 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-   {include file="layouts/header.html"}
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <base href="{$url}/" />
+   <link rel="icon" href="{env var='APP_FAVICON'}" type="image/x-icon">
+   {css file="styles/app.css"}
+
+   {block name="styles"}
 </head>
-<body {nocache}class="{$pageClass}"{/nocache}>
-      
-   {include file="components/nav-primary.html"}
+
+<body {nocache}class="{$pageClass}" {/nocache}>
+
 
    <main>
-    {block name="content"}{/block}
+      {block name="content"}{/block}
 
    </main>
 
-   {include file="layouts/footer-1.html"}
-   {include file="layouts/footer-2.html"}
+   {block name="scripts"}
 
 </body>
+
 </html>

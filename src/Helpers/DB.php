@@ -1,105 +1,92 @@
 <?php
+
 namespace App\Helpers;
 
-use function _\kebabCase;
 use Medoo\Medoo as MedooDB;
-
-// for columns to work
+use PDO;
+use InvalidArgumentException;
+use RuntimeException;
+use function _\get;
 
 class DB
 {
-
-    public $db;
+    public ?MedooDB $db = null;
 
     public function __construct()
     {
+        $database = get($_ENV, 'DB_DATABASE');
 
-        if (empty($_ENV['DB_DATABASE'])) {
-
+        if (empty($database)) {
             return;
         }
 
         $this->db = new MedooDB([
-            // [required]
+            // Required configuration.
             'type'     => 'mysql',
-            'host'     => 'localhost',
-            'database' => $_ENV['DB_DATABASE'],
-            'username' => $_ENV['DB_USERNAME'],
-            'password' => $_ENV['DB_PASSWORD'],
+            'host'     => get($_ENV, 'DB_HOST') ?: 'localhost',
+            'database' => $database,
+            'username' => get($_ENV, 'DB_USERNAME'),
+            'password' => get($_ENV, 'DB_PASSWORD'),
 
-            // [optional]
-            // 'charset' => 'utf8mb4',
-            // 'collation' => 'utf8mb4_general_ci',
-            'port'     => $_ENV['DB_PORT'],
+            // Optional configuration.
+            'charset'   => get($_ENV, 'DB_CHARSET') ?: 'utf8mb4',
+            'collation' => get($_ENV, 'DB_COLLATION') ?: 'utf8mb4_unicode_ci',
+            'port'      => (int) (get($_ENV, 'DB_PORT') ?: 3306),
+            'prefix'    => get($_ENV, 'DB_PREFIX') ?: '',
+            'logging'   => (bool) (get($_ENV, 'DB_LOGGING') ?: false),
 
-            // [optional] The table prefix. All table names will be prefixed as PREFIX_table.
-            'prefix'   => $_ENV['DB_PREFIX'],
-
-            // [optional] To enable logging. It is disabled by default for better performance.
-            'logging'  => $_ENV['DB_LOGGING'],
-
-            // [optional]
-            // Error mode
-            // Error handling strategies when the error has occurred.
-            // PDO::ERRMODE_SILENT (default) | PDO::ERRMODE_WARNING | PDO::ERRMODE_EXCEPTION
-            // Read more from https://www.php.net/manual/en/pdo.error-handling.php.
-            // 'error' => PDO::ERRMODE_SILENT,
-
-            // [optional]
-            // The driver_option for connection.
-            // Read more from http://www.php.net/manual/en/pdo.setattribute.php.
-            // 'option' => [
-            //     PDO::ATTR_CASE => PDO::CASE_NATURAL
-            // ],
-
-            // [optional] Medoo will execute those commands after the database is connected.
-            // 'command' => [
-            //     'SET SQL_MODE=ANSI_QUOTES'
-            // ]
+            // Error handling.
+            'error' => PDO::ERRMODE_EXCEPTION,
         ]);
-        $timezone = $_ENV['MYSQL_TIMEZONE'];
+
+        $this->setTimezone();
+    }
+
+    /**
+     * Configure MySQL session timezone.
+     */
+    private function setTimezone(): void
+    {
+        $timezone = get($_ENV, 'MYSQL_TIMEZONE', '+00:00');
+
+        if (
+            !preg_match(
+                '/^(?:[+-](?:0\d|1[0-4]):[0-5]\d|SYSTEM)$/',
+                $timezone
+            )
+        ) {
+            throw new InvalidArgumentException(
+                'Invalid MySQL timezone configuration: ' . $timezone
+            );
+        }
+
         $this->db->pdo->exec("SET time_zone = '$timezone'");
     }
 
-    public function create_slug($table, $title)
+    /**
+     * Get all column names from a table.
+     *
+     * Returns columns in the format:
+     * ['t1.id', 't1.name', 't1.email']
+     */
+    public function get_columns(string $table): array
     {
-        $slug  = kebabCase($title);
-        $count = $this->db->count($table, ['slug' => $slug]);
-        if (! $count) {
-            return $slug;
+        if ($this->db === null) {
+            throw new RuntimeException('Database connection is not initialized.');
         }
 
-        $random = new \App\Helpers\Random;
-        $slug   = null;
-        $loop   = 1;
-        $char   = 4;
-        do {
-            $slug = $random->slug($title, $char);
+        // Validate table identifier.
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $table)) {
+            throw new InvalidArgumentException('Invalid table name.');
+        }
 
-            $count = $this->db->count($table, ['slug' => $slug]);
+        $columns = $this->db
+            ->query("SHOW COLUMNS FROM `{$table}`")
+            ->fetchAll(PDO::FETCH_COLUMN);
 
-            if ($count) {
-
-                $loop++;
-            }
-            if ($loop > 99) {
-
-                $loop = 1;
-                $char = $char + 1;
-            }
-
-        } while ($count);
-
-        return $slug;
-    }
-
-    public function get_columns($table)
-    {
-        $listingColumns = array_map(
-            fn($column) => "t1.$column",
-            array_keys($this->db->query("SHOW COLUMNS FROM $table")->fetchAll(\PDO::FETCH_UNIQUE))
+        return array_map(
+            fn(string $column): string => "t1.{$column}",
+            $columns
         );
-        return $listingColumns;
     }
-
 }
