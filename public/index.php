@@ -9,7 +9,6 @@ use Slim\Exception\HttpMethodNotAllowedException;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Factory\AppFactory;
 use Slim\Routing\RouteCollectorProxy;
-use Throwable;
 
 define('ROOT_DIR', dirname(__DIR__));
 define('PUBLIC_DIR', __DIR__);

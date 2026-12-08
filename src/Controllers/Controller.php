@@ -23,7 +23,7 @@ class Controller extends DB
     {
         parent::__construct();
 
-        $this->cache_time = $_ENV['CACHE_TIME'];
+        $this->cache_time = $_ENV['CACHE_TIME'] ?? 86400;
     }
 
     public function cache_key(string $prefix, array $params = []): string
@@ -123,18 +123,6 @@ class Controller extends DB
         return $data;
     }
 
-    public function redirect(
-        ServerRequestInterface $request,
-        string $urlname,
-        array $data = []
-    ): ResponseInterface {
-        $routeParser = RouteContext::fromRequest($request)->getRouteParser();
-        $url = $routeParser->urlFor($urlname, $data);
-
-        return (new Response())
-            ->withHeader('Location', $url)
-            ->withStatus(302);
-    }
 
     public function json(mixed $data = [], int $status = 200): ResponseInterface
     {
@@ -176,10 +164,13 @@ class Controller extends DB
     }
 
     public function html(
-        ServerRequestInterface $request,
         string $tpl,
         ?array $data = null,
-        int|bool|null $page_cache = null
+        string $pageClass = '',
+        array $pageData = [],
+        array $meta = [],
+        int|bool|null $page_cache = null,
+
     ): ResponseInterface {
         $smarty = new Smarty();
 
@@ -201,28 +192,19 @@ class Controller extends DB
             $smarty->cache_lifetime = (int) $this->cache_time;
         }
 
-        $response = new Response();
-
-        // Route information.
-        $routeContext = RouteContext::fromRequest($request);
-        $route = $routeContext->getRoute();
-        $routeName = $route?->getName();
-
-        $pageClass = '';
-
-        if ($routeName) {
-            $pageClass = implode(' ', explode('.', $routeName));
-        }
 
         $smarty->assign('pageClass', $pageClass);
+        $smarty->assign('pageData', $pageData);
 
         // Meta information.
-        $meta = [
-            'title'       => get($_ENV, 'APP_TITLE', ''),
-            'description' => get($_ENV, 'APP_DESCRIPTION', ''),
-            'image'       => get($_ENV, 'APP_META_IMAGE', ''),
-            'url'         => $request->getUri(),
-        ];
+        if (empty($meta)) {
+            $meta = [
+                'title'       => get($_ENV, 'APP_TITLE', ''),
+                'description' => get($_ENV, 'APP_DESCRIPTION', ''),
+                'image'       => get($_ENV, 'APP_META_IMAGE', '')
+            ];
+        }
+
 
         if (!empty($data)) {
             foreach ($data as $key => $value) {
@@ -237,15 +219,17 @@ class Controller extends DB
         $smarty->assign('meta', $meta);
 
         // CSRF token.
-        $csrfContext = $_ENV['AJAX_CSRF_CONTEXT'];
-        $csrf = new CSRF($csrfContext);
+        $csrfContext = $_ENV['AJAX_CSRF_CONTEXT'] ?? '';
+        if ($csrfContext) {
+            $csrf = new CSRF($csrfContext);
 
-        $csrf->clearHashes($csrfContext);
+            $csrf->clearHashes($csrfContext);
 
-        $smarty->assign(
-            'csrfToken',
-            $csrf->string($csrfContext)
-        );
+            $smarty->assign(
+                'csrfToken',
+                $csrf->string($csrfContext)
+            );
+        }
 
         // User session.
         $smarty->assign(
@@ -263,11 +247,12 @@ class Controller extends DB
         // Smarty plugins and filters.
         $smarty->registerFilter('output', [$this, 'minify_html']);
         $smarty->registerPlugin('function', 'env', [$this, 'env']);
-        $smarty->registerPlugin('function', 'svg', [$this, 'svg']);
         $smarty->registerPlugin('function', 'js', [$this, 'js']);
         $smarty->registerPlugin('function', 'css', [$this, 'css']);
-
+        $smarty->registerPlugin('modifier', 'json_encode', 'json_encode');
         $html = $smarty->fetch($tpl . '.html', $page_cache);
+
+        $response = new Response();
 
         $response->getBody()->write($html);
 
@@ -301,20 +286,8 @@ class Controller extends DB
         return get($_ENV, get($params, 'var', 'DEFAULT'), '');
     }
 
-    public function svg(array $params, mixed $template): string
-    {
-        if (!empty($params['file'])) {
-            $path = ROOT_DIR . '/public/svgs/' . $params['file'] . '.svg';
 
-            return file_exists($path)
-                ? file_get_contents($path) ?: ''
-                : '';
-        }
-
-        return '';
-    }
-
-    public function js(array $params, mixed $template): string
+    public function js(array $params): string
     {
         $file = $params['file'] ?? '';
 
@@ -322,17 +295,27 @@ class Controller extends DB
             return '';
         }
 
+        $module = filter_var(
+            $params['module'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+
         $version = $_ENV['APP_VERSION'] ?? '1.0.0';
-        $baseUrl = isset($_ENV['url'])
-            ? rtrim($_ENV['url'], '/')
-            : '';
+        $baseUrl = rtrim($_ENV['APP_URL'] ?? '', '/');
 
         $src = ($baseUrl ? $baseUrl . '/' : '')
-            . $file . '?v=' . $version;
+            . ltrim($file, '/')
+            . '?v=' . urlencode($version);
 
-        return '<script src="' .
-            htmlspecialchars($src, ENT_QUOTES, 'UTF-8') .
-            '"></script>';
+        $attributes = $module
+            ? 'type="module"'
+            : 'defer';
+
+        return sprintf(
+            '<script %s src="%s"></script>',
+            $attributes,
+            htmlspecialchars($src, ENT_QUOTES, 'UTF-8')
+        );
     }
 
     public function css(array $params, mixed $template): string
