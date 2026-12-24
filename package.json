@@ -4,9 +4,8 @@
   "description": "Here's a sample `README.md` file for your **NAMO** PHP framework:",
   "main": "index.js",
   "scripts": {
-    "esbuild:libs": "node esbuild-libs.js",
-    "dev": "node esbuild-app.js --watch",
-    "build": "node esbuild-app.js",
+    "dev": "node esbuild.js --watch",
+    "build": "node esbuild.js",
     "serve": "php -S localhost:9999 -t public"
   },
   "repository": {

@@ -10,6 +10,14 @@ final class RateLimit  extends Model
 
     ];
 
+    protected array $casts = [];
+
+    
+    protected array $globalScopes = [];
+
+    public array $relations = [];
+
+
     protected string $table = 'rate_limits';
 
    

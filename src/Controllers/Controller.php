@@ -19,11 +19,17 @@ class Controller extends DB
 
     protected ?Smarty $smarty = null;
 
+    protected $isProduction = false;
+
     public function __construct()
     {
         parent::__construct();
 
         $this->cache_time = $_ENV['CACHE_TIME'] ?? 86400;
+
+          $env = get($_ENV, 'APP_ENV', 'production');
+
+        $this->isProduction = $env === 'production' ? 1 : 0;
     }
 
     public function cache_key(string $prefix, array $params = []): string
@@ -41,12 +47,8 @@ class Controller extends DB
      */
     public function set_cached_file(string $file, mixed $data): bool
     {
-        $env = get($_ENV, 'APP_ENV', 'production');
-
-        if ($env !== 'production') {
-            // return false;
-        }
-
+      
+        if(!$this->isProduction) return false;
         $cacheDir = $this->cache_path;
 
         if (
@@ -124,6 +126,15 @@ class Controller extends DB
     }
 
 
+    public function redirect(string $url)
+    {
+        $response    = new \Slim\Psr7\Response();
+        $path = $_ENV['APP_URL'] . '/' . $url;
+        return $response
+            ->withHeader('Location', $path)
+            ->withStatus(302);
+    }
+
     public function json(mixed $data = [], int $status = 200): ResponseInterface
     {
         $payload = json_encode(
@@ -140,7 +151,6 @@ class Controller extends DB
     }
 
     public function xml(
-        ServerRequestInterface $request,
         string $tpl,
         array $data = []
     ): ResponseInterface {
@@ -195,6 +205,7 @@ class Controller extends DB
 
         $smarty->assign('pageClass', $pageClass);
         $smarty->assign('pageData', $pageData);
+        $smarty->assign('svgData', $this->getSvgData());
 
         // Meta information.
         if (empty($meta)) {
@@ -234,12 +245,11 @@ class Controller extends DB
         // User session.
         $smarty->assign(
             'isUserLoggedIn',
-            !empty($_SESSION['user_id']) ? 1 : 0
+            !empty($_SESSION['username']) ? 1 : 0
         );
 
         $smarty->assign(
-            'isProduction',
-            $env === 'production' ? 1 : 0
+            'isProduction', $this->isProduction
         );
 
         $smarty->assign('url', $_ENV['APP_URL']);
@@ -249,6 +259,7 @@ class Controller extends DB
         $smarty->registerPlugin('function', 'env', [$this, 'env']);
         $smarty->registerPlugin('function', 'js', [$this, 'js']);
         $smarty->registerPlugin('function', 'css', [$this, 'css']);
+        $smarty->registerPlugin("function", 'svg', [$this, 'svg']);
         $smarty->registerPlugin('modifier', 'json_encode', 'json_encode');
         $html = $smarty->fetch($tpl . '.html', $page_cache);
 
@@ -338,4 +349,39 @@ class Controller extends DB
             htmlspecialchars($src, ENT_QUOTES, 'UTF-8') .
             '" rel="stylesheet" />';
     }
+
+    public function svg(mixed $params)
+    {
+        if (! empty($params['file'])) {
+            $path = PUBLIC_DIR . '/svgs/' . $params['file'] . '.svg';
+            return file_exists($path) ? file_get_contents($path) : '';
+        }
+        return '';
+    }
+
+   public function getSvgData(): array
+{
+    $directory = PUBLIC_DIR . '/svgs';
+    $cacheFile = $directory . '/svgs-cache.php';
+
+    if (file_exists($cacheFile) && $this->isProduction) {
+        return require $cacheFile;
+    }
+
+    $files = glob($directory . '/*.svg');
+    $svgs = [];
+
+    foreach ($files as $file) {
+        $name = pathinfo($file, PATHINFO_FILENAME);
+        $name = lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $name))));
+
+        $svgs[$name] = file_get_contents($file);
+    }
+
+    $content = "<?php\n\nreturn " . var_export($svgs, true) . ";\n";
+
+    file_put_contents($cacheFile, $content, LOCK_EX);
+
+    return $svgs;
+}
 }
