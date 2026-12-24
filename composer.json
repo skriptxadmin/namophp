@@ -14,6 +14,7 @@
         "razorpay/razorpay": "2.*",
         "guzzlehttp/guzzle": "^7.9",
         "mailgun/mailgun-php": "^4.3",
+        "filp/whoops": "^2.19",
         "ramsey/uuid": "^4.9"
     },
     "autoload": {

@@ -12,7 +12,7 @@ class HomeController extends Controller
     {
 
 
-        return $this->html($request, 'home/index');
+        return $this->html('home/index');
     }
 
    

@@ -6,6 +6,8 @@
 use Slim\Routing\RouteCollectorProxy;
 
 $app->get('/', [App\Controllers\HomeController::class, 'index'])->setName('web.home');
+$app->get('/500', [App\Controllers\ErrorsController::class, 'error_500'])->setName('web.500');
+$app->get('/404', [App\Controllers\ErrorsController::class, 'error_404'])->setName('web.404');
 
 
 /**

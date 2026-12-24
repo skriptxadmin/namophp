@@ -8,7 +8,7 @@
    <link rel="icon" href="{env var='APP_FAVICON'}" type="image/x-icon">
    {css file="styles/app.css"}
 
-   {block name="styles"}
+   {block name="styles"}{/block}
 </head>
 
 <body {nocache}class="{$pageClass}" {/nocache}>
@@ -18,8 +18,26 @@
       {block name="content"}{/block}
 
    </main>
+   <script type="application/json" id="app-locals">
+{nocache}
+{
+    "url": "{$url}",
+    "ajax": "{$url}/ajax",
+    "isUserLoggedIn": {$isUserLoggedIn|json_encode nofilter},
+    "isProduction": {$isProduction|json_encode nofilter},
+    "pageData": {$pageData|json_encode nofilter}
+}
+{/nocache}
+</script>
 
-   {block name="scripts"}
+
+   {js file="scripts/app.js"}
+   {if $isUserLoggedIn }
+   {js file="scripts/user.js"}
+   {/if}
+
+
+   {block name="scripts"}{/block}
 
 </body>
 

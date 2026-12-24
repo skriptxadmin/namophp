@@ -12,7 +12,7 @@ class ExampleController extends Controller
     {
 
 
-        return $this->html($request, 'home/index');
+        return $this->html('home/index');
     }
 
     public function api(Request $request, Response $response, array $args): Response
