@@ -1,0 +1,77 @@
+
+@use "sass:map";
+
+@use "bootstrap/scss/bootstrap" with (
+  $theme-colors: (
+    "primary": (
+      "base": #1B263B,
+      "fg": #1B263B,
+      "fg-emphasis": #111827,
+      "bg": #1B263B,
+      "bg-subtle": #F1F5F9,
+      "bg-muted": #E2E8F0,
+      "border": #94A3B8,
+      "focus-ring": rgba(27, 38, 59, .5),
+      "contrast": #FFFFFF
+    ),
+    "success": (
+      "base": #166534,
+      "fg": #166534,
+      "fg-emphasis": #14532D,
+      "bg": #166534,
+      "bg-subtle": #F0FDF4,
+      "bg-muted": #DCFCE7,
+      "border": #86EFAC,
+      "focus-ring": rgba(22, 101, 52, .5),
+      "contrast": #FFFFFF
+    ),
+    "warning": (
+      "base": #92400E,
+      "fg": #92400E,
+      "fg-emphasis": #78350F,
+      "bg": #92400E,
+      "bg-subtle": #FFFBEB,
+      "bg-muted": #FEF3C7,
+      "border": #FCD34D,
+      "focus-ring": rgba(146, 64, 14, .5),
+      "contrast": #FFFFFF
+    ),
+    "danger": (
+      "base": #991B1B,
+      "fg": #991B1B,
+      "fg-emphasis": #7F1D1D,
+      "bg": #991B1B,
+      "bg-subtle": #FEF2F2,
+      "bg-muted": #FEE2E2,
+      "border": #FCA5A5,
+      "focus-ring": rgba(153, 27, 27, .5),
+      "contrast": #FFFFFF
+    ),
+    "info": (
+      "base": #075985,
+      "fg": #075985,
+      "fg-emphasis": #0C4A6E,
+      "bg": #075985,
+      "bg-subtle": #F0F9FF,
+      "bg-muted": #E0F2FE,
+      "border": #7DD3FC,
+      "focus-ring": rgba(7, 89, 133, .5),
+      "contrast": #FFFFFF
+    )
+  )
+);
+
+:root {
+    --bs-primary-fg: #1B263B;
+    --bs-primary-border: #1B263B;
+
+    --bs-secondary-fg: #00A896;
+    --bs-secondary-border: #00A896;
+
+    --busland-navy: #1B263B;
+    --busland-teal: #00A896;
+    --busland-white: #FFFFFF;
+    
+    --bs-danger-fg: #991B1B;
+    --bs-danger-border: #991B1B;
+}

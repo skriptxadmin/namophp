@@ -21,11 +21,17 @@
   },
   "homepage": "https://github.com/skriptxadmin/namophp#readme",
   "dependencies": {
-  
+    "@floating-ui/dom": "^1.8.1",
+    "bootstrap": "^6.0.0-alpha.2",
+    "vanilla-calendar-pro": "^3.4.3"
   },
   "devDependencies": {
     "chokidar": "^5.0.0",
     "esbuild": "^0.28.2",
     "sass": "^1.105.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@parcel/watcher@2.6.0": true
   }
 }

@@ -10,6 +10,11 @@ final class RateLimit  extends Model
 
     ];
 
+      protected array $fillable = [
+
+    ];
+
+
     protected array $casts = [];
 
     

@@ -1,0 +1,44 @@
+:root {
+    --app-sidebar-bg: #FFFFFF;
+    --app-sidebar-list-group-bg: #FFFFFF;
+    --app-sidebar-text: #1B263B;
+    --app-sidebar-bg-active: #1B263B;
+    --app-sidebar-text-active: #FFFFFF;
+}
+
+.sidebar {
+    --app-sidebar-bg: #FFFFFF;
+    --app-sidebar-list-group-bg: #FFFFFF;
+    --app-sidebar-text: #1B263B;
+    --app-sidebar-bg-active: #1B263B;
+    --app-sidebar-text-active: #FFFFFF;
+
+    .list-group {
+        border-radius: 0;
+        background-color: var(--app-sidebar-list-group-bg);
+
+        .list-group-item {
+            color: var(--app-sidebar-text);
+            text-decoration: none;
+            background-color: var(--app-sidebar-list-group-bg);
+            border-width: 0;
+            padding: 1rem;
+
+            &.active {
+                background-color: var(--app-sidebar-bg-active);
+                color: var(--app-sidebar-text-active);
+            }
+        }
+
+        .list-group-item:first-child,
+        .list-group-item:last-child {
+            border-radius: 0;
+        }
+    }
+}
+
+.sidebar .list-group {
+    height: 100vh !important;
+    min-height: 100vh !important;
+    overflow: auto !important;
+}

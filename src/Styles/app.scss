@@ -1,1 +1,7 @@
-@import "./navbar.scss";
+// @use "bootstrap/scss/bootstrap";
+@use "./theme.scss";
+@use "./override.scss";
+@use "./navbar.scss";
+@use "./sidebar.scss";
+@use "./main.scss";
+@use "./table.scss";

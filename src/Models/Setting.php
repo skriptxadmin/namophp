@@ -17,6 +17,11 @@ final class Setting extends Model
         'active'
     ];
 
+      protected array $fillable = [
+
+    ];
+
+
     protected array $casts = [];
 
     protected array $globalScopes = [];

@@ -19,8 +19,8 @@ class LoggerMiddleware implements MiddlewareInterface
         if ($uri !== '') {
             $context = [];
 
-            if (!empty($_SESSION['user_id'])) {
-                $context['user'] = $_SESSION['user_id'];
+            if (!empty($_SESSION['username'])) {
+                $context['user'] = $_SESSION['username'];
             }
 
             $logger->access($uri, $context);

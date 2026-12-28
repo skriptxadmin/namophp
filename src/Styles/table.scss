@@ -1,0 +1,29 @@
+table{
+    th{
+        font-weight: 500;
+    }
+    td{
+        vertical-align: middle;
+    }
+}
+
+ table{
+    thead {
+         th.px-100{
+            width: 100px;
+        }
+        th.px-80{
+            width: 80px;
+        }
+        th.px-120{
+            width: 120px;
+        }
+         th.px-150{
+            width: 150px;
+        }
+        th.px-60{
+            width: 60px;
+        }
+    }
+    
+}

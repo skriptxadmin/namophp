@@ -188,7 +188,7 @@ async function buildAllJs() {
 // SCSS discovery and build
 // --------------------------------------------------
 
-const cssEntries = ["core.scss", "app.scss"];
+const cssEntries = ["app.scss"];
 
 function buildCss() {
   for (const file of cssEntries) {

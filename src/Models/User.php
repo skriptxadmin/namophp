@@ -18,7 +18,10 @@ final class User extends Model
         'password'
     ];
 
-    protected $fillable = [];
+     protected array $fillable = [
+
+    ];
+
 
     protected array $casts = [];
 

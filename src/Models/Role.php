@@ -10,9 +10,10 @@ final class Role extends Model
 
     ];
 
-    protected $fillable = [
+     protected array $fillable = [
 
     ];
+
 
     protected array $casts = [];
 
